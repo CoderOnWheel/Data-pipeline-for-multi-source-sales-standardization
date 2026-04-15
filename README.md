@@ -1,212 +1,223 @@
-# 📊 Data Pipeline for Multi-Source Sales Data
+# 📊 Multi-Source Data Pipeline for Sales Standardization
 
-## 📌 Problem Statement
+## 📌 Overview
 
-Build a robust data pipeline to ingest, process, and standardize sales data from multiple B2B vendors with inconsistent formats and schemas, and generate a unified daily sales dataset.
+This project implements an end-to-end data pipeline to ingest, clean, standardize, and aggregate sales data from multiple B2B vendors with inconsistent schemas and formats.
 
----
+The pipeline processes data from:
 
-# ⚙️ Solution Overview
+* Blinkit
+* Zepto
+* Nykaa
+* Myntra
 
-An end-to-end data pipeline was developed in Python to handle:
-
-* Multi-source data ingestion
-* Schema normalization
-* Data cleaning and validation
-* Aggregation into a standardized format
-
-The pipeline is modular, scalable, and designed to handle heterogeneous vendor data.
+and produces a unified **daily sales dataset** for analytics.
 
 ---
 
-# 🏗️ Task Requirements Implementation
+## 🏗️ Project Structure
 
-## 1️⃣ Ingestion
-
-### ✔ Approach
-
-* Developed reusable ingestion scripts using `pandas`
-
-* Loaded data from multiple CSV sources:
-
-  * Blinkit
-  * Zepto
-  * Nykaa
-  * Myntra
-
-* Added a `data_source` column to track origin
-
-### ✔ Code Snippet
-
-```python
-def load_data(path, source_name):
-    df = pd.read_csv(path)
-    df["data_source"] = source_name
-    return df
+```
+data-engineer-task/
+│
+├── data/
+│   ├── raw/              # Input vendor CSV files
+│
+├── src/
+│   ├── ingest.py         # Data ingestion logic
+│   ├── process.py        # Cleaning & transformation logic
+│   ├── mappings.py       # Column mapping definitions
+│   ├── main.py           # Pipeline entry point
+│
+├── output/
+│   └── final_sales.csv   # Final aggregated dataset
+│
+├── requirements.txt
+└── README.md
 ```
 
 ---
 
-## 2️⃣ Processing
+## ⚙️ Pipeline Workflow
 
-### 🔹 A. Schema Standardization
+### 1️⃣ Ingestion
 
-Each vendor provided data with different column names.
-A mapping-based approach was used to standardize columns into a unified schema:
-
-* `date`
-* `sku`
-* `units`
-* `revenue`
-
-This approach ensures scalability for onboarding new vendors.
+* Loads data from multiple CSV sources
+* Adds a `data_source` column to track vendor origin
 
 ---
 
-### 🔹 B. Data Cleaning & Validation
+### 2️⃣ Processing
 
-The following transformations were applied:
+#### 🔹 Schema Standardization
 
-* Standardized date formats using `pd.to_datetime`
+Each vendor provides data with different column names.
+A mapping-based approach is used to standardize fields:
+
+| Standard | Blinkit  | Zepto                   | Nykaa     | Myntra             |
+| -------- | -------- | ----------------------- | --------- | ------------------ |
+| sku      | item_id  | SKU Number              | SKU Code  | style_id           |
+| units    | qty_sold | Sales (Qty) - Units     | Total Qty | sales              |
+| revenue  | mrp      | Gross Merchandise Value | computed  | mrp_revenue        |
+| date     | date     | Date                    | date      | order_created_date |
+
+---
+
+#### 🔹 Data Cleaning & Validation
+
+* Standardized date formats using `pandas`
 * Converted numeric fields (`units`, `revenue`)
 * Removed invalid records (missing `date` or `sku`)
-* Handled missing values:
-
-  * Filled numeric fields with 0
+* Filled missing numeric values with 0
 * Filtered out negative values
-
-```python
-df["date"] = pd.to_datetime(df["date"], errors="coerce", dayfirst=True)
-df["units"] = pd.to_numeric(df["units"], errors="coerce")
-df["revenue"] = pd.to_numeric(df["revenue"], errors="coerce")
-
-df = df.dropna(subset=["date", "sku"])
-df = df.fillna({"units": 0, "revenue": 0})
-```
 
 ---
 
-### 🔹 C. Business Logic Handling
+#### 🔹 Business Logic
 
-* Nykaa dataset did not provide total revenue directly
-* Revenue was derived using:
+* Nykaa dataset does not provide total revenue directly
+* Revenue is computed as:
 
-```python
+```
 revenue = Selling Price × Total Qty
 ```
 
 ---
 
-## 3️⃣ Output
-
-### ✔ Aggregation Logic
+### 3️⃣ Aggregation
 
 Data is grouped to generate daily sales:
 
-```python
-df.groupby(["date", "sku", "data_source"]).agg({
-    "units": "sum",
-    "revenue": "sum"
-})
+```
+(date, product_identifier(sku), data_source)
+→ total_units, total_revenue
 ```
 
 ---
 
-### ✔ Final Output Schema
+### 4️⃣ Output
 
-| Column        | Description        |
-| ------------- | ------------------ |
-| date          | Transaction date   |
-| sku           | Product identifier |
-| total_units   | Total units sold   |
-| total_revenue | Total revenue      |
-| data_source   | Vendor name        |
+Final dataset schema:
 
----
+| Column                  | Description               |
+| ----------------------- | ------------------------- |
+| date                    | Transaction date          |
+| product_identifier(sku) | Unique product identifier |
+| total_units             | Total units sold          |
+| total_revenue           | Total revenue             |
+| data_source             | Vendor name               |
 
-### ✔ Output File
+Output file:
 
-```bash
+```
 output/final_sales.csv
 ```
 
 ---
 
-# 📦 Deliverables
+## ▶️ How to Run
 
-## ✅ 1. Code
+### 1. Create virtual environment
 
-* Implemented using Python
-* Modular structure:
+```
+python -m venv venv
+```
 
-  * ingestion
-  * processing
-  * aggregation
+### 2. Activate environment
 
----
+**Windows (PowerShell):**
 
-## ✅ 2. Documentation (This File)
+```
+venv\Scripts\activate
+```
 
-Covers:
+**Windows (CMD):**
 
-* Technical approach
-* Data processing logic
-* Assumptions
-* Challenges
-
----
-
-## ✅ 3. Output File
-
-* Generated final dataset:
-
-```bash
-output/final_sales.csv
+```
+venv\Scripts\activate.bat
 ```
 
 ---
 
-# ⚠️ Assumptions
+### 3. Install dependencies
+
+```
+pip install -r requirements.txt
+```
+
+---
+
+### 4. Run pipeline
+
+```
+python src/main.py
+```
+
+---
+
+## 📊 Sample Output
+
+| date       | product_identifier(sku) | total_units | total_revenue | data_source |
+| ---------- | ----------------------- | ----------- | ------------- | ----------- |
+| 2026-01-01 | 10197348                | 25          | 12500         | blinkit     |
+
+---
+
+## 🧠 Key Highlights
+
+* Mapping-based schema normalization for heterogeneous data sources
+* Modular pipeline design (ingestion, processing, aggregation)
+* Data validation and cleaning for real-world inconsistencies
+* Scalable design for onboarding new vendors
+* Business logic integration for derived metrics
+
+---
+
+## ⚠️ Assumptions
 
 * Missing units or revenue are treated as 0
-* Records with missing `date` or `sku` are dropped
-* Negative values are considered invalid and removed
+* Records with missing `date` or `sku` are removed
+* Negative values are considered invalid and filtered out
 * Column mappings are predefined per vendor
-* Nykaa revenue is computed from price × quantity
+* Nykaa revenue is derived from price × quantity
 
 ---
 
-# ⚡ Challenges & Solutions
+## ⚡ Challenges & Solutions
 
-### 🔸 Challenge 1: Schema Inconsistency
+### 🔸 Schema Inconsistency
 
-* Different vendors used different column names
-* Solved using mapping-based standardization
+Different vendors used different column names
+→ Solved using mapping-based standardization
 
----
+### 🔸 Missing & Invalid Data
 
-### 🔸 Challenge 2: Missing & Invalid Data
+Handled using type conversion, filtering, and default values
 
-* Handled using type conversion, null handling, and filtering
+### 🔸 Derived Metrics
 
----
-
-### 🔸 Challenge 3: Derived Metrics
-
-* Revenue not available for Nykaa
-* Computed using business logic
+Revenue not directly available for Nykaa
+→ Computed using business logic
 
 ---
 
-# 🚀 Conclusion
+## 🚀 Future Improvements
 
-The pipeline successfully:
+* Add logging for pipeline monitoring
+* Use configuration files for dynamic source handling
+* Integrate with cloud storage (AWS S3)
+* Schedule pipeline using Airflow
+* Add automated data validation checks
+
+---
+
+## 🏆 Conclusion
+
+This pipeline successfully:
 
 * Ingests multi-source vendor data
 * Cleans and standardizes inconsistent schemas
 * Applies business logic transformations
-* Produces a unified, analytics-ready dataset
-
-This solution is scalable, modular, and aligned with real-world data engineering practices.
+* Produces a unified analytics-ready dataset
 
 ---
